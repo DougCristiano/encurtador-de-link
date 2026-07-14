@@ -39,6 +39,9 @@ export function useCreateLink() {
 
   return useMutation({
     mutationFn: createLink,
+    // Insere o link otimisticamente na lista antes da resposta do servidor
+    // (o slug real só é conhecido depois, daí o placeholder "gerando...");
+    // se der erro, o rollback em onError restaura o estado anterior.
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: LINKS_QUERY_KEY });
       const previous = queryClient.getQueryData<LinkSummary[]>(LINKS_QUERY_KEY);

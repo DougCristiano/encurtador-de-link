@@ -21,6 +21,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
   callbacks: {
+    // "profile" só vem preenchido na troca inicial do OAuth (login novo).
+    // Em chamadas seguintes o token é reaproveitado sem passar por aqui —
+    // por isso um token emitido antes desta lógica existir fica sem
+    // userId/plan, e a correção é sempre deslogar e logar de novo.
     async jwt({ token, profile }) {
       if (profile) {
         const githubId = String(profile.id);
@@ -34,6 +38,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           .from(users)
           .where(eq(users.githubId, githubId));
 
+        // Cria o usuário na primeira vez que ele loga via GitHub (upsert
+        // implícito): não existe passo de "cadastro" separado no fluxo.
         const user =
           existing ??
           (

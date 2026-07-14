@@ -94,6 +94,9 @@ export async function POST(request: Request) {
 
   const passwordHash = password ? await bcrypt.hash(password, 10) : null;
 
+  // Sem slug informado, gera até 5 candidatos aleatórios e confia na
+  // constraint UNIQUE do banco (onConflictDoNothing) para resolver colisão,
+  // em vez de checar disponibilidade antes — mais barato e sem race condition.
   const attemptSlugs = slug ? [slug] : Array.from({ length: 5 }, generateSlug);
 
   for (const candidateSlug of attemptSlugs) {

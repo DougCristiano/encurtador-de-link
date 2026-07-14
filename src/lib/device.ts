@@ -11,6 +11,8 @@ export function parseDevice(userAgent: string | null): Device {
 
   if (device.type === "mobile") return "mobile";
   if (device.type === "tablet") return "tablet";
+  // ua-parser-js deixa "type" indefinido para desktop (não tem um valor
+  // explícito "desktop"), então a ausência de tipo é o próprio sinal.
   if (!device.type) return "desktop";
 
   return "unknown";

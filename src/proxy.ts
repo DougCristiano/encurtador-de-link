@@ -23,6 +23,8 @@ export const config = {
   ],
 };
 
+// Resolve o link pelo cache Redis primeiro; só cai no Postgres em cache miss
+// (e popula o cache na volta) — é o que evita bater no banco a cada clique.
 async function resolveLink(slug: string): Promise<CachedLink | null> {
   const cacheKey = linkCacheKey(slug);
   const cached = await redis.get<CachedLink>(cacheKey);
@@ -46,6 +48,8 @@ async function resolveLink(slug: string): Promise<CachedLink | null> {
   return resolved;
 }
 
+// Grava o clique de forma assíncrona (chamada via event.waitUntil), então
+// nunca deve lançar erro para não derrubar o redirect que já foi enviado.
 async function recordClick(
   linkId: string,
   request: NextRequest,
@@ -58,6 +62,9 @@ async function recordClick(
   });
 }
 
+// Sucessor do antigo middleware.ts no Next.js 16 (mesmo contrato de API,
+// mas roda em runtime Node.js, não mais edge). É aqui que o "/slug" é
+// resolvido antes de chegar em qualquer rota da aplicação.
 export default async function proxy(
   request: NextRequest,
   event: NextFetchEvent,
@@ -68,6 +75,7 @@ export default async function proxy(
   }
   const [slug] = segments;
 
+  // Rate limit por IP evita que alguém sature o Postgres/Redis testando slugs.
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const { success } = await redirectRatelimit.limit(ip);
@@ -77,6 +85,7 @@ export default async function proxy(
 
   const link = await resolveLink(slug);
   if (!link) {
+    // Deixa o Next.js seguir o roteamento normal (resulta em 404 da própria app).
     return NextResponse.next();
   }
 
@@ -86,6 +95,8 @@ export default async function proxy(
     return new NextResponse("This link is no longer active", { status: 410 });
   }
 
+  // Revalida a URL de destino no momento do redirect (não só na criação) para
+  // barrar o caso de um destino malicioso ter sido injetado depois via cache.
   if (!isSafeRedirectUrl(link.destinationUrl)) {
     return new NextResponse("Invalid destination", { status: 422 });
   }
@@ -94,6 +105,8 @@ export default async function proxy(
     return NextResponse.redirect(new URL(`/protected/${slug}`, request.url));
   }
 
+  // waitUntil mantém a função viva o suficiente para gravar o clique sem
+  // atrasar a resposta do redirect que já foi enviada ao usuário.
   event.waitUntil(recordClick(link.id, request).catch(() => {}));
 
   return NextResponse.redirect(link.destinationUrl);

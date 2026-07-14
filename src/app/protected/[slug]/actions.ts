@@ -12,6 +12,10 @@ import { isSafeRedirectUrl } from "@/lib/url";
 
 export type VerifyPasswordState = { error?: string };
 
+// Server Action usada pelo formulário de senha em /protected/[slug].
+// Repete as mesmas checagens de ativo/expirado/destino seguro do proxy.ts
+// porque este fluxo não passa pelo cache do Redis — é um caminho à parte,
+// então precisa validar tudo de novo direto no Postgres.
 export async function verifyLinkPassword(
   _prevState: VerifyPasswordState | undefined,
   formData: FormData,

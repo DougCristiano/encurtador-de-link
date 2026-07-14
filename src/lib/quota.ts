@@ -3,6 +3,8 @@ import { and, count, eq } from "drizzle-orm";
 import { links } from "@/db/schema";
 import { db } from "@/lib/db";
 
+// Limite simulado do plano Free — não há cobrança real, é só para
+// demonstrar a lógica de quota/upgrade que um SaaS de verdade teria.
 export const FREE_PLAN_ACTIVE_LINK_LIMIT = 5;
 
 export async function getActiveLinkCount(userId: string): Promise<number> {
